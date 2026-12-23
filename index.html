@@ -16,6 +16,7 @@
   body { background: radial-gradient(120% 80% at 60% 30%, #121a2c 0%, #080b14 60%, #04060c 100%); }
   #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .fade { position: fixed; left: 0; right: 0; pointer-events: none; }
+  body.ex #fadeTop { height: calc(env(safe-area-inset-top) + 290px); }
   #fadeTop { top: 0; height: calc(env(safe-area-inset-top) + 270px); background: linear-gradient(#080b14 62%, rgba(8,11,20,0)); }
   #fadeBot { bottom: 0; height: calc(env(safe-area-inset-bottom) + 190px); background: linear-gradient(rgba(4,6,12,0), rgba(4,6,12,.85)); }
 
@@ -50,6 +51,21 @@
 
   #full { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 144px); z-index: 3; width: 46px; height: 46px; }
   body.overview .fade, body.overview #tab { display: none; }
+  #hands { display: none; position: fixed; left: 12px; right: 68px; max-width: 420px; bottom: calc(env(safe-area-inset-bottom) + 182px); z-index: 3; border-radius: 22px; padding: 9px 14px; }
+  body.ex #hands { display: block; }
+  body.overview #hands { display: none; }
+  body.ex #full { bottom: calc(env(safe-area-inset-bottom) + 182px); }
+  .hand { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b4b8c4; }
+  .hand i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.1); font-weight: 600; color: #fff; }
+  .hand i.lit { background: #e8a94a; color: #1c1204; }
+  .hand span:last-child { margin-left: auto; }
+  #tip { font-size: 12px; line-height: 1.3; margin-top: 6px; color: #e4e6ec; }
+  #tempo { display: none; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  body.ex #tempo { display: flex; }
+  #tempo button { min-width: 42px; height: 34px; border-radius: 17px; background: rgba(255,255,255,.08); padding: 0 12px; }
+  #tempo b { font-weight: 600; min-width: 78px; text-align: center; }
+  #tempo #metro { margin-left: auto; font-size: 13px; }
+  body:not(.ex) #exOnly, body.ex #scaleOnly { display: none; }
   #shade { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 4; opacity: 0; pointer-events: none; transition: opacity .25s; }
   #sheet { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); margin: 0 auto; max-width: 480px; max-height: 80%; border-radius: 34px; z-index: 5;
     display: flex; flex-direction: column; transform: translateY(115%); visibility: hidden; transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility .32s; }
@@ -72,7 +88,9 @@
     header { right: auto; width: 300px; }
     #tab { top: 0; left: 320px; width: calc(100% - 320px - env(safe-area-inset-right)); height: 124px; }
     #fadeTop { height: 150px; }
-    #full { right: calc(env(safe-area-inset-right) + 290px); bottom: 12px; }
+    #full, body.ex #full { right: calc(env(safe-area-inset-right) + 290px); bottom: 12px; }
+    #hands { left: 12px; right: auto; width: 290px; bottom: 10px; }
+    body.ex #full { bottom: 140px; right: 10px; }
     #dock { left: auto; right: calc(env(safe-area-inset-right) + 10px); width: 270px; }
   }
 </style>
@@ -92,14 +110,23 @@
 <canvas id="tab" aria-label="Tablatura: scorri per spostarti, tocca una colonna per sentirla"></canvas>
 
 <nav id="dock" class="glass">
-  <div class="seg" id="mode"><button data-v="pos">Una posizione</button><button data-v="all">Tutto il manico</button></div>
+  <div class="seg" id="mode"><button data-v="pos">Posizione</button><button data-v="all">Tutto il manico</button><button data-v="ex">Esercizi</button></div>
   <div id="transport">
     <button id="prev" class="round" aria-label="Posizione precedente"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.500-1.500L10.500 12 17 5.500z"/></svg></button>
     <div id="where"><b></b><span></span></div>
     <button id="play" class="round" aria-label="Suona"></button>
     <button id="next" class="round" aria-label="Posizione successiva"><svg viewBox="0 0 24 24"><path d="m8.500 4 8 8-8 8L7 18.500l6.500-6.500L7 5.500z"/></svg></button>
   </div>
+  <div id="tempo">
+    <button id="slower" aria-label="Più lento">−</button><b id="bpmx"></b><button id="faster" aria-label="Più veloce">+</button>
+    <button id="metro">Metronomo</button>
+  </div>
 </nav>
+
+<div id="hands" class="glass">
+  <div class="hand"><span>Destra</span><i id="rhI">i</i><i id="rhM">m</i><span id="lh"></span></div>
+  <div id="tip"></div>
+</div>
 
 <button id="full" class="glass round" aria-label="Vedi tutto il basso" aria-pressed="false">
   <svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>
@@ -107,15 +134,18 @@
 
 <div id="shade"></div>
 <section id="sheet" class="glass" role="dialog" aria-label="Scala e impostazioni">
-  <div id="sheetHead"><span>Scala e impostazioni</span><button id="done">Fatto</button></div>
+  <div id="sheetHead"><span id="sheetTitle">Scala e impostazioni</span><button id="done">Fatto</button></div>
   <div id="sheetBody">
+    <div id="exOnly"></div>
+    <div id="scaleOnly">
     <h3>Tonica</h3><div class="chips" id="cRoot"></div>
     <div id="cScale"></div>
     <h3>Velocità · <span id="bpmv"></span></h3><input type="range" id="bpm" min="40" max="220" step="5" aria-label="Velocità">
     <h3>Sulle dita</h3><div class="chips" data-k="text"></div>
     <h3>Diteggiatura</h3><div class="chips" data-k="fingering"></div>
+    </div>
     <h3>Suono</h3><div class="chips" data-k="sound"></div>
-    <h3>A fine scala</h3><div class="chips" data-k="loop"></div>
+    <h3>A fine giro</h3><div class="chips" data-k="loop"></div>
     <small>Modello 3D: <a href="https://sketchfab.com/3d-models/rickenbacker-4003-dd25a3c9efa84313a0522aff3154dfed" target="_blank" rel="noopener">«rickenbacker 4003» di LinFBX</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificato (corde sostituite).<br>Basso campionato: FluidR3 GM (CC BY 3.0).</small>
   </div>
 </section>
@@ -124,6 +154,7 @@
 
 <script src="samples.js"></script>
 <script src="model.js"></script>
+<script src="esercizi.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
 </script>
@@ -151,7 +182,7 @@ const SCALES = GROUPS.flatMap(g => g[1].map(([name, f]) => ({ name, degrees: f.s
 const TUNING = { 4: [28,33,38,43] };   // MIDI, dalla corda grave
 
 const $ = id => document.getElementById(id);
-const C = { root: 4, scale: 0, strings: 4, frets: 20, text: 'finger', fingering: 'auto', bpm: 90, sound: true, loop: true, mode: 'pos' };
+const C = { root: 4, scale: 0, strings: 4, frets: 20, ex: 0, exBpm: 60, metro: true, text: 'finger', fingering: 'auto', bpm: 90, sound: true, loop: true, mode: 'pos' };
 try { Object.assign(C, JSON.parse(localStorage.getItem('basso-scale') || '{}')); } catch {}
 C.frets = 20; C.strings = 4;                               // come il modello: 4 corde, 20 tasti
 const save = () => { try { localStorage.setItem('basso-scale', JSON.stringify(C)); } catch {} };
@@ -343,20 +374,20 @@ const basic = (color, opacity) => new THREE.MeshBasicMaterial({ color, transpare
 const radius = f => Math.min(0.31, (f ? fretX(f) - fretX(f-1) : 2) * 0.42);
 
 function buildMarks() {
+  const ex = C.mode === 'ex';
   marks.children.forEach(o => o.material.dispose());
   marks.clear(); dots = new Map();
   const here = new Map(positions[cur].seq.map(n => [n.s+':'+n.f, n]));
   for (let s = 0; s < nStr(); s++) for (let f = 0; f <= S.frets; f++) {
     const midi = S.open[s] + f, tone = S.tones.get(midi % 12);
-    if (!tone) continue;
     const n = here.get(s+':'+f);
-    if (!n && C.mode === 'pos') continue;
-    const root = midi % 12 === S.rootPc, r = radius(f) * (n ? 1 : 0.7);
+    if (ex ? !n : !tone || (!n && C.mode === 'pos')) continue;
+    const root = !ex && midi % 12 === S.rootPc, r = radius(f) * (n ? 1 : 0.7);
     const mesh = new THREE.Mesh(discGeo, basic(root ? 0xff6a55 : 0xf1dfb8, n ? 0.95 : 0.35));
     mesh.position.set(noteX(f), stringY(noteX(f)) - 0.02, stringZ(s, noteX(f))); mesh.scale.setScalar(r); mesh.renderOrder = 1;
     const rim = new THREE.Mesh(discGeo, basic(0x140b04, n ? 0.85 : 0.3));
     rim.position.copy(mesh.position).setY(mesh.position.y - 0.01); rim.scale.setScalar(r * 1.18); marks.add(rim);
-    const txt = C.text === 'degree' ? tone.degree : (C.text === 'finger' && n) ? String(n.finger) : tone.name;
+    const txt = ex ? String(n.finger) : C.text === 'degree' ? tone.degree : (C.text === 'finger' && n) ? String(n.finger) : tone.name;
     const label = sprite(textTexture(txt, '#1b1206'), Math.min(0.64, r * 2.2), 5);
     label.position.set(noteX(f), stringY(noteX(f)) + 0.1, mesh.position.z);
     label.material.opacity = n ? 1 : 0.55;
@@ -381,7 +412,7 @@ function show(n, struck) {
   const p = spotFor(n), now = performance.now();
   anim.from.copy(anim.note ? anim.to : p); anim.to.copy(p); anim.t = now; anim.note = n;
   anim.dur = Math.min(200, 30000 / C.bpm);
-  const txt = C.text === 'finger' ? String(n.finger) : C.text === 'degree' ? S.tones.get(n.midi % 12).degree : noteName(n.midi % 12);
+  const txt = C.text === 'finger' || C.mode === 'ex' ? String(n.finger) : C.text === 'degree' ? S.tones.get(n.midi % 12).degree : noteName(n.midi % 12);
   ballText.material.map = textTexture(txt, '#3a2a0c');
   if (struck) { anim.hit = now; strings[n.s].amp = 1; }
 }
@@ -419,8 +450,10 @@ function drawTab() {
     tg.font = `600 ${i === idx ? 23 : 20}px Jost, system-ui`;
     tg.fillText(e.f, x, y + 1);
     tg.font = '500 11px Jost, system-ui';
-    tg.fillStyle = i === idx ? '#e8a94a' : 'rgba(255,255,255,.45)';
-    tg.fillText(noteName(e.midi % 12), x, tabH - 16);
+    tg.fillStyle = i === idx ? '#e8a94a' : C.mode === 'ex' ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.45)';
+    if (C.mode === 'ex') tg.font = '600 14px Jost, system-ui';
+    tg.fillText(C.mode === 'ex' ? e.rh : noteName(e.midi % 12), x, tabH - 16);
+    if (e.accent) { tg.font = '700 14px Jost, system-ui'; tg.fillText('>', x, 7); }
   }
   tg.globalAlpha = 1;
 }
@@ -449,7 +482,13 @@ function audio() {
   if (ac.state !== 'running') ac.resume();
   return ac;
 }
-async function pluck(midi, hold) {
+function click(strong) {
+  const a = audio(), t = a.currentTime, osc = a.createOscillator(), g = a.createGain();
+  osc.frequency.value = strong ? 1800 : 1350;
+  g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+  osc.connect(g).connect(a.destination); osc.start(t); osc.stop(t + 0.05);
+}
+async function pluck(midi, hold, level = 1) {
   if (!C.sound) return;
   const a = audio();
   if (!samples.size) return;
@@ -459,7 +498,7 @@ async function pluck(midi, hold) {
   if (voice) { voice.gain.gain.setTargetAtTime(0, t, 0.015); voice.src.stop(t + 0.12); }   // monofonico, come una corda stoppata
   const src = a.createBufferSource(), gain = a.createGain();
   src.buffer = buffer; src.playbackRate.value = Math.pow(2, (midi - base)/12);
-  gain.gain.setValueAtTime(1, t);
+  gain.gain.setValueAtTime(level, t);
   if (hold) gain.gain.setTargetAtTime(0, t + hold, 0.08);
   src.connect(gain).connect(out); src.start(t);
   voice = { src, gain };
@@ -481,7 +520,20 @@ function goto(i, { sound = false, hold = 0 } = {}) {
   const n = seq[idx];
   if (n.p !== cur) { cur = n.p; buildMarks(); label(); }
   show(n, sound);
-  if (sound) pluck(n.midi, hold);
+  if (C.mode === 'ex') hands(n);
+  if (sound) pluck(n.midi, hold, level(n));
+}
+const exercise = () => window.EXERCISES[C.ex];
+const level = n => C.mode !== 'ex' ? 1 : n.hammer ? 0.55 : n.accent ? 1.5 : exercise().notes.some(x => x.accent) ? 0.6 : 1;
+const interval = () => C.mode === 'ex' ? 60000 / C.exBpm / (exercise().perBeat || 1) : 60000 / C.bpm;
+function hands(n) {
+  $('rhI').classList.toggle('lit', n.rh === 'i'); $('rhM').classList.toggle('lit', n.rh === 'm');
+  $('lh').textContent = 'Sinistra: ' + (n.finger ? 'dito ' + n.finger : 'corda a vuoto') + (n.hammer ? ' (H)' : '');
+}
+// una nota a tempo, con il clic sul battito
+function beat() {
+  if (C.mode === 'ex' && C.metro && idx % (exercise().perBeat || 1) === 0) click(idx === 0);
+  goto(idx, { sound: true, hold: interval() / 1000 * 0.95 });
 }
 function step() {
   if (!playing) return;
@@ -491,17 +543,17 @@ function step() {
     // in una posizione la prima nota chiude il giro: non la ripeto
     i = C.mode === 'pos' && seq.length > 1 ? 1 : 0;
   }
-  goto(i, { sound: true, hold: 60 / C.bpm * 0.95 });
-  timer = setTimeout(step, 60000 / C.bpm);
+  idx = i; beat();
+  timer = setTimeout(step, interval());
 }
 async function start() {
   if (overview) setOverview(false);
-  if (C.sound) audio();
+  if (C.sound || C.metro) audio();
   playing = true; pan = 0;
   $('play').innerHTML = ICON_PAUSE; $('play').setAttribute('aria-label', 'Pausa');
   if (idx >= seq.length - 1) idx = 0;
-  goto(idx, { sound: true, hold: 60 / C.bpm * 0.95 });
-  clearTimeout(timer); timer = setTimeout(step, 60000 / C.bpm);
+  beat();
+  clearTimeout(timer); timer = setTimeout(step, interval());
   try { wake = await navigator.wakeLock.request('screen'); } catch {}
 }
 function stop() {
@@ -511,24 +563,46 @@ function stop() {
 }
 function label() {
   const p = positions[cur];
+  if (C.mode === 'ex') {
+    const e = exercise(), group = window.EXERCISES.filter(x => x.g === e.g);
+    $('where').firstElementChild.textContent = e.g;
+    $('where').lastElementChild.textContent = `esercizio ${group.indexOf(e)+1} di ${group.length}`;
+    return;
+  }
   $('where').firstElementChild.textContent = `Posizione ${cur+1} di ${positions.length}`;
   $('where').lastElementChild.textContent = `tasti ${p.lo}–${p.hi}`;
 }
 function restart() {                     // dopo un cambio di posizione o di modo
   stop(); pan = 0;
+  const ex = C.mode === 'ex';
+  document.body.classList.toggle('ex', ex);
+  if (ex) {
+    const e = exercise(), notes = e.notes.map(n => ({ ...n, midi: S.open[n.s] + n.f }));
+    const fr = notes.map(n => n.f);
+    positions = [{ seq: notes, lo: Math.min(...fr), hi: Math.max(...fr) }];
+    cur = 0;
+    $('tip').textContent = e.tip;
+  }
+  setTitle(); resize();
   buildSequence();
+  if (ex) seq = positions[0].seq.map(n => ({ ...n, p: 0 }));
   idx = C.mode === 'all' ? seq.findIndex(e => e.p === cur) : 0;
   scroll = idx;
   buildMarks(); label(); anim.note = null; anim.hit = -1e9; show(seq[idx], false);
+  if (ex) hands(seq[idx]);
   for (const b of $('mode').children) b.classList.toggle('on', b.dataset.v === C.mode);
 }
 function rebuild() {
   stop(); readState();
   positions = buildPositions();
   cur = Math.max(0, positions.findIndex(p => p.seq[0].midi % 12 === S.rootPc));
-  $('title').textContent = `${S.scale.name} di ${S.rootName}`;
-  $('notes').textContent = [...S.tones.values()].map(t => t.name).join(' · ') + '  ▾';
   restart();
+}
+function setTitle() {
+  const ex = C.mode === 'ex';
+  $('title').textContent = ex ? exercise().name : `${S.scale.name} di ${S.rootName}`;
+  $('notes').textContent = (ex ? 'Scegli un altro esercizio' : [...S.tones.values()].map(t => t.name).join(' · ')) + '  ▾';
+  $('sheetTitle').textContent = ex ? 'Esercizi' : 'Scala e impostazioni';
 }
 
 // pannello impostazioni
@@ -575,8 +649,29 @@ $('pick').onclick = $('gear').onclick = () => { stop(); sheet(true); };
 $('done').onclick = $('shade').onclick = () => sheet(false);
 $('full').onclick = () => { stop(); setOverview(!overview); };
 $('play').onclick = () => playing ? stop() : start();
-for (const b of $('mode').children) b.onclick = () => { C.mode = b.dataset.v; save(); restart(); };
-const move = d => { cur = (cur + d + positions.length) % positions.length; const was = playing; restart(); if (was) start(); };
+for (const b of $('mode').children) b.onclick = () => {
+  const fromEx = C.mode === 'ex';
+  C.mode = b.dataset.v; save();
+  if (fromEx || C.mode === 'ex') rebuild(); else restart();
+};
+for (const g of new Set(window.EXERCISES.map(e => e.g))) {
+  const h = document.createElement('h3'); h.textContent = g;
+  const d = document.createElement('div'); d.className = 'chips';
+  chips(d, window.EXERCISES.map((e, i) => [i, e.name, e.g]).filter(x => x[2] === g), 'ex', () => restart());
+  $('exOnly').append(h, d);
+}
+const tempo = d => { C.exBpm = Math.max(30, Math.min(200, C.exBpm + d)); $('bpmx').textContent = C.exBpm + ' bpm'; save(); };
+$('slower').onclick = () => tempo(-5);
+$('faster').onclick = () => tempo(5);
+const metroShow = () => { $('metro').classList.toggle('on', C.metro); $('metro').setAttribute('aria-pressed', C.metro); };
+$('metro').onclick = () => { C.metro = !C.metro; save(); metroShow(); };
+tempo(0); metroShow();
+const move = d => {
+  if (C.mode === 'ex') C.ex = (C.ex + d + window.EXERCISES.length) % window.EXERCISES.length;
+  else cur = (cur + d + positions.length) % positions.length;
+  save(); markChips();
+  const was = playing; restart(); if (was) start();
+};
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 addEventListener('keydown', e => {
@@ -664,7 +759,7 @@ function resize() {
   camera.aspect = w / h;
   // il manico va centrato nello spazio libero tra tablatura e comandi
   const land = w > h && h < 560;
-  const top = overview ? $('pick').getBoundingClientRect().bottom : tab.getBoundingClientRect().bottom, bottom = land ? h : $('dock').getBoundingClientRect().top;
+  const top = overview ? $('pick').getBoundingClientRect().bottom : tab.getBoundingClientRect().bottom, bottom = land ? h : C.mode === 'ex' && !overview ? $('hands').getBoundingClientRect().top : $('dock').getBoundingClientRect().top;
   centerY = (top + bottom) / 2;
   camera.setViewOffset(w, h, 0, h/2 - centerY, w, h);
   sizeTab();
@@ -675,7 +770,8 @@ const up = new THREE.Vector3(), target = new THREE.Vector3();
 function placeCamera(dt) {
   const n = anim.note, p = positions[cur];
   const centre = (noteX(p.lo) + noteX(p.hi)) / 2;
-  baseX = Math.max(4.6, centre * 0.6 + (n ? noteX(n.f) : centre) * 0.4);   // al capotasto lascio spazio ai tasti
+  const w = p.hi - p.lo > 5 && C.mode === 'ex' ? 0.85 : 0.4;
+  baseX = Math.max(4.6, centre * (1 - w) + (n ? noteX(n.f) : centre) * w);   // al capotasto lascio spazio ai tasti
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
   const portrait = camera.aspect < 0.9;
   const wanted = (overview ? Math.max((portrait ? 19 : 29) / (t * camera.aspect), (portrait ? 39 : 14) / t)

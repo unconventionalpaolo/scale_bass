@@ -1,6 +1,6 @@
 # Basso: tutte le scale
 
-Manico di basso in 3D (three.js) che mostra dove mettere le dita, pensato per smartphone.
+Manico di basso in 3D (three.js) che mostra dove mettere le dita, con scale ed esercizi di tecnica, pensato per smartphone.
 
 ## Avvio
 
