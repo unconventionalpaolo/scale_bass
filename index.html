@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Basso — scale</title>
+<meta name="claude:search" content="Insegna le scale al basso elettrico su un manico in 3D, pensato per smartphone. Si scelgono tonica e scala, una sfera luminosa mostra dove mettere le dita mentre la tablatura scorre in alto e si sente il suono del basso.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#080b14">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #080b14; color: #f2f2f4;
+    font: 15px/1.35 Jost, -apple-system, system-ui, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  body { background: radial-gradient(120% 80% at 60% 30%, #121a2c 0%, #080b14 60%, #04060c 100%); }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .fade { position: fixed; left: 0; right: 0; pointer-events: none; }
+  #fadeTop { top: 0; height: calc(env(safe-area-inset-top) + 270px); background: linear-gradient(#080b14 62%, rgba(8,11,20,0)); }
+  #fadeBot { bottom: 0; height: calc(env(safe-area-inset-bottom) + 190px); background: linear-gradient(rgba(4,6,12,0), rgba(4,6,12,.85)); }
+
+  /* vetro "liquid" grigio scuro */
+  .glass { position: relative; background: linear-gradient(160deg, rgba(92,96,108,.42), rgba(38,40,48,.58) 45%, rgba(28,30,36,.62));
+    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255,255,255,.11);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.45); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:active { transform: scale(.95); }
+  button:focus-visible, input:focus-visible { outline: 2px solid #e8a94a; outline-offset: 2px; }
+
+  header { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 12px; right: 12px; display: flex; gap: 8px; z-index: 3; }
+  #pick { flex: 1; min-width: 0; text-align: left; border-radius: 26px; padding: 7px 18px 8px; }
+  #title { display: block; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #notes { display: block; font-size: 12px; color: #b4b8c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .round { width: 54px; height: 54px; flex: none; border-radius: 50%; display: grid; place-items: center; }
+  svg { width: 22px; height: 22px; fill: currentColor; }
+
+  #tab { position: fixed; top: calc(env(safe-area-inset-top) + 74px); left: 0; width: 100%; height: 168px; touch-action: none; z-index: 2; }
+
+  #dock { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px); margin: 0 auto; max-width: 430px; border-radius: 32px; padding: 10px; z-index: 3; }
+  .seg { display: flex; padding: 3px; border-radius: 20px; background: rgba(0,0,0,.3); }
+  .seg button { flex: 1; padding: 5px 4px; border-radius: 17px; font-size: 13px; color: #b4b8c4; }
+  .on { background: rgba(255,255,255,.17) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+  #transport { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+  #transport .round { width: 46px; height: 46px; background: rgba(255,255,255,.08); }
+  #play { width: 58px !important; height: 58px !important; background: #e8a94a !important; color: #1c1204; }
+  #where { flex: 1; min-width: 0; text-align: center; }
+  #where b { display: block; font-weight: 600; font-size: 15px; }
+  #where span { font-size: 12px; color: #b4b8c4; }
+
+  #full { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 144px); z-index: 3; width: 46px; height: 46px; }
+  body.overview .fade, body.overview #tab { display: none; }
+  #shade { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 4; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  #sheet { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); margin: 0 auto; max-width: 480px; max-height: 80%; border-radius: 34px; z-index: 5;
+    display: flex; flex-direction: column; transform: translateY(115%); visibility: hidden; transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility .32s; }
+  body.open #sheet { transform: none; visibility: visible; }
+  body.open #shade { opacity: 1; pointer-events: auto; }
+  #sheetHead { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px 22px; font-size: 18px; font-weight: 600; }
+  #done { padding: 6px 16px; border-radius: 18px; background: rgba(255,255,255,.14); font-size: 14px; }
+  #sheetBody { overflow-y: auto; padding: 0 16px 18px; touch-action: pan-y; }
+  h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #9aa0ad; margin: 16px 4px 7px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 7px 13px; border-radius: 18px; background: rgba(255,255,255,.07); font-size: 14px; }
+  #cRoot { display: grid; grid-template-columns: repeat(6, 1fr); }
+  #cRoot button { padding: 9px 0; }
+  #bpm { width: 100%; accent-color: #e8a94a; height: 30px; }
+  small a { color: #b4b8c4; }
+  small { display: block; color: #7f8593; font-size: 11px; margin-top: 16px; }
+  #err { position: fixed; inset: 0; display: none; place-content: center; text-align: center; padding: 30px; z-index: 9; background: #080b14; }
+
+  @media (orientation: landscape) and (max-height: 560px) {
+    header { right: auto; width: 300px; }
+    #tab { top: 0; left: 320px; width: calc(100% - 320px - env(safe-area-inset-right)); height: 124px; }
+    #fadeTop { height: 150px; }
+    #full { right: calc(env(safe-area-inset-right) + 290px); bottom: 12px; }
+    #dock { left: auto; right: calc(env(safe-area-inset-right) + 10px); width: 270px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="fade" id="fadeTop"></div>
+<div class="fade" id="fadeBot"></div>
+
+<header>
+  <button id="pick" class="glass" aria-label="Scegli tonica e scala"><span id="title"></span><span id="notes"></span></button>
+  <button id="gear" class="glass round" aria-label="Impostazioni">
+    <svg viewBox="0 0 24 24"><path d="M3 6h9a3 3 0 0 0 6 0h3V4h-3a3 3 0 0 0-6 0H3zm12-2.200a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400zM3 13h3a3 3 0 0 0 6 0h9v-2h-9a3 3 0 0 0-6 0H3zm6-2.200a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400zM3 20h9a3 3 0 0 0 6 0h3v-2h-3a3 3 0 0 0-6 0H3zm12-2.200a1.200 1.200 0 1 1 0 2.400 1.200 1.200 0 0 1 0-2.400z"/></svg>
+  </button>
+</header>
+
+<canvas id="tab" aria-label="Tablatura: scorri per spostarti, tocca una colonna per sentirla"></canvas>
+
+<nav id="dock" class="glass">
+  <div class="seg" id="mode"><button data-v="pos">Una posizione</button><button data-v="all">Tutto il manico</button></div>
+  <div id="transport">
+    <button id="prev" class="round" aria-label="Posizione precedente"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.500-1.500L10.500 12 17 5.500z"/></svg></button>
+    <div id="where"><b></b><span></span></div>
+    <button id="play" class="round" aria-label="Suona"></button>
+    <button id="next" class="round" aria-label="Posizione successiva"><svg viewBox="0 0 24 24"><path d="m8.500 4 8 8-8 8L7 18.500l6.500-6.500L7 5.500z"/></svg></button>
+  </div>
+</nav>
+
+<button id="full" class="glass round" aria-label="Vedi tutto il basso" aria-pressed="false">
+  <svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>
+</button>
+
+<div id="shade"></div>
+<section id="sheet" class="glass" role="dialog" aria-label="Scala e impostazioni">
+  <div id="sheetHead"><span>Scala e impostazioni</span><button id="done">Fatto</button></div>
+  <div id="sheetBody">
+    <h3>Tonica</h3><div class="chips" id="cRoot"></div>
+    <div id="cScale"></div>
+    <h3>Velocità · <span id="bpmv"></span></h3><input type="range" id="bpm" min="40" max="220" step="5" aria-label="Velocità">
+    <h3>Sulle dita</h3><div class="chips" data-k="text"></div>
+    <h3>Diteggiatura</h3><div class="chips" data-k="fingering"></div>
+    <h3>Suono</h3><div class="chips" data-k="sound"></div>
+    <h3>A fine scala</h3><div class="chips" data-k="loop"></div>
+    <small>Modello 3D: <a href="https://sketchfab.com/3d-models/rickenbacker-4003-dd25a3c9efa84313a0522aff3154dfed" target="_blank" rel="noopener">«rickenbacker 4003» di LinFBX</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modificato (corde sostituite).<br>Basso campionato: FluidR3 GM (CC BY 3.0).</small>
+  </div>
+</section>
+
+<div id="err">Non riesco a caricare la grafica 3D: controlla la connessione a internet e ricarica.</div>
+
+<script src="samples.js"></script>
+<script src="model.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script>
+  addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') document.getElementById('err').style.display = 'grid'; }, true);
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
+
+// ---------- teoria ----------
+const LETTERS = ['Do','Re','Mi','Fa','Sol','La','Si'];
+const NATURAL = [0,2,4,5,7,9,11];
+const ROOTS = [['Do',0,0],['Do#',1,0],['Re',2,1],['Mib',3,2],['Mi',4,2],['Fa',5,3],['Fa#',6,3],['Sol',7,4],['Lab',8,5],['La',9,5],['Sib',10,6],['Si',11,6]];
+const SEMI = { '1':0,'b2':1,'2':2,'#2':3,'b3':3,'3':4,'4':5,'#4':6,'b5':6,'5':7,'#5':8,'b6':8,'6':9,'bb7':9,'b7':10,'7':11 };
+const GROUPS = [
+  ['Pentatoniche e blues', [['Pentatonica minore','1 b3 4 5 b7'],['Pentatonica maggiore','1 2 3 5 6'],['Blues minore','1 b3 4 b5 5 b7'],['Blues maggiore','1 2 b3 3 5 6']]],
+  ['Modi della scala maggiore', [['Maggiore (Ionica)','1 2 3 4 5 6 7'],['Dorica','1 2 b3 4 5 6 b7'],['Frigia','1 b2 b3 4 5 b6 b7'],['Lidia','1 2 3 #4 5 6 7'],['Misolidia','1 2 3 4 5 6 b7'],['Minore naturale','1 2 b3 4 5 b6 b7'],['Locria','1 b2 b3 4 b5 b6 b7']]],
+  ['Minori armonica e melodica', [['Minore armonica','1 2 b3 4 5 b6 7'],['Minore melodica','1 2 b3 4 5 6 7'],['Frigia dominante','1 b2 3 4 5 b6 b7'],['Lidia dominante','1 2 3 #4 5 6 b7'],['Superlocria','1 b2 #2 3 b5 #5 b7']]],
+  ['Simmetriche', [['Cromatica','1 b2 2 b3 3 4 b5 5 b6 6 b7 7'],['Esatonale','1 2 3 #4 #5 b7'],['Diminuita T-S','1 2 b3 4 b5 b6 6 7'],['Diminuita S-T','1 b2 b3 3 #4 5 6 b7']]],
+  ['Esotiche', [['Minore ungherese','1 2 b3 #4 5 b6 7'],['Doppia armonica','1 b2 3 4 5 b6 7'],['Hirajoshi','1 2 b3 5 b6']]],
+  ['Arpeggi', [['Triade maggiore','1 3 5'],['Triade minore','1 b3 5'],['Settima di dominante','1 3 5 b7'],['Settima maggiore','1 3 5 7'],['Settima minore','1 b3 5 b7'],['Semidiminuito','1 b3 b5 b7'],['Diminuito','1 b3 b5 bb7']]],
+];
+const SCALES = GROUPS.flatMap(g => g[1].map(([name, f]) => ({ name, degrees: f.split(' ') })));
+const TUNING = { 4: [28,33,38,43] };   // MIDI, dalla corda grave
+
+const $ = id => document.getElementById(id);
+const C = { root: 4, scale: 0, strings: 4, frets: 20, text: 'finger', fingering: 'auto', bpm: 90, sound: true, loop: true, mode: 'pos' };
+try { Object.assign(C, JSON.parse(localStorage.getItem('basso-scale') || '{}')); } catch {}
+C.frets = 20; C.strings = 4;                               // come il modello: 4 corde, 20 tasti
+const save = () => { try { localStorage.setItem('basso-scale', JSON.stringify(C)); } catch {} };
+
+const S = {};
+function readState() {
+  const [rootName, rootPc, rootLetter] = ROOTS[C.root];
+  const scale = SCALES[C.scale];
+  Object.assign(S, { rootName, rootPc, scale, open: TUNING[C.strings], frets: C.frets, tones: new Map() });
+  for (const d of scale.degrees) {
+    const pc = (rootPc + SEMI[d]) % 12;
+    let name;
+    if (scale.degrees.length === 12) name = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'][pc];
+    else {
+      const letter = (rootLetter + parseInt(d.replace(/[b#]/g,'')) - 1) % 7;
+      const acc = ((pc - NATURAL[letter] + 18) % 12) - 6;
+      name = LETTERS[letter] + (acc > 0 ? '#'.repeat(acc) : 'b'.repeat(-acc));
+    }
+    S.tones.set(pc, { name, degree: d });
+  }
+}
+const noteName = pc => S.tones.get(pc)?.name ?? ['Do','Do#','Re','Mib','Mi','Fa','Fa#','Sol','Lab','La','Sib','Si'][pc];
+
+// Una posizione per ogni nota della scala sulla corda più grave, dal capotasto in su.
+function buildPositions() {
+  const { open, frets, tones } = S, out = [];
+  for (let start = 0; start <= frets - 3; start++) {
+    if (!tones.has((open[0] + start) % 12)) continue;
+    const seq = []; let s = 0;
+    for (let midi = open[0] + start; midi <= open[open.length-1] + frets; midi++) {
+      if (!tones.has(midi % 12)) continue;
+      const next = s + 1 < open.length ? midi - open[s+1] : -99;
+      if (midi - open[s] > start + 3 && next >= Math.max(0, start - 1)) s++;
+      const f = midi - open[s];
+      if (f > Math.min(frets, start + 4)) break;
+      // sulla corda più acuta non si allunga la mano se ci sono già due note
+      if (s === open.length - 1 && f > start + 3 && seq.filter(n => n.s === s).length >= 2) break;
+      seq.push({ s, f, midi });
+    }
+    assignFingers(seq);
+    const fr = seq.map(n => n.f);
+    out.push({ seq, lo: Math.min(...fr), hi: Math.max(...fr) });
+  }
+  return out;
+}
+function assignFingers(seq) {
+  const fretted = seq.filter(n => n.f > 0);
+  const base = fretted.length ? Math.min(...fretted.map(n => n.f)) : 1;
+  const simandl = C.fingering === 'simandl' || (C.fingering === 'auto' && base <= 4);
+  for (let s = 0; s < S.open.length; s++) {
+    const row = seq.filter(n => n.s === s && n.f > 0);
+    if (!row.length) continue;
+    const min = row[0].f, max = row[row.length-1].f;
+    if (simandl) {
+      let hand = max - base <= 2 ? base : min;
+      for (const n of row) {
+        if (n.f - hand > 2) hand = n.f - 2;
+        n.finger = [1,2,4][n.f - hand];
+      }
+    } else {
+      const hand = max - base <= 3 ? base : Math.max(base, max - 3);
+      for (const n of row) n.finger = Math.max(1, Math.min(4, n.f - hand + 1));
+    }
+  }
+  for (const n of seq) if (n.f === 0) n.finger = 0;
+}
+
+// sequenza da suonare: su e giù in una posizione, oppure il percorso su tutto il manico
+let positions = [], cur = 0, seq = [], idx = 0;
+function buildSequence() {
+  const run = (p, down) => (down ? [...positions[p].seq].reverse() : positions[p].seq).map(n => ({ ...n, p }));
+  seq = C.mode === 'all'
+    ? positions.flatMap((_, p) => run(p, p % 2 === 1))
+    : [...run(cur), ...run(cur, true).slice(1)];
+}
+
+// ---------- scena ----------
+const gl = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 400);
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x2a1a0e, 0.7));
+const sun = new THREE.DirectionalLight(0xfff0da, 1.3); sun.position.set(12, 25, 4); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x8ea4ff, 0.45); fill.position.set(-5, 8, -20); scene.add(fill);
+
+// tutte le misure vengono dal modello: tasti, ponte e altezza delle corde
+const M = window.BASS_MODEL;
+const L = 40;                                              // diapason: dal capotasto alle sellette
+const fretX = f => M.frets[f];
+const noteX = f => f === 0 ? -0.6 : fretX(f) - Math.min(0.8, (fretX(f) - fretX(f-1)) * 0.45);
+const nStr = () => S.open.length;
+const stringZ = (s, x) => (1.5 - s) / 1.5 * (0.87 + 0.455 * Math.max(0,x) / L);   // grave a +Z
+const stringY = x => 0.093 + 0.218 * Math.max(0,x) / L;
+const halfW = x => 1.083 + 0.0106 * Math.max(0,x);         // mezza larghezza della tastiera
+
+const std = (color, rough = 0.6, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+const pmrem = new THREE.PMREMGenerator(renderer);
+const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// testi e aloni
+const texCache = new Map();
+function textTexture(text, color) {
+  const key = text + color;
+  if (!texCache.has(key)) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `700 ${text.length > 3 ? 46 : text.length > 2 ? 60 : text.length > 1 ? 72 : 92}px Jost, system-ui, sans-serif`;
+    g.fillText(text, 64, 68);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    texCache.set(key, t);
+  }
+  return texCache.get(key);
+}
+function sprite(map, size, order, extra = {}) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, ...extra }));
+  s.scale.set(size, size, 1); s.renderOrder = order;
+  return s;
+}
+const halo = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), r = g.createRadialGradient(64,64,4,64,64,64);
+  r.addColorStop(0, 'rgba(255,214,130,.95)'); r.addColorStop(.35, 'rgba(255,180,70,.35)'); r.addColorStop(1, 'rgba(255,170,60,0)');
+  g.fillStyle = r; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+})();
+
+// ---------- il basso: modello "rickenbacker 4003" di LinFBX (CC BY 4.0) ----------
+let strings = [], fretLabels = [];
+function modelMesh() {
+  const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(bytes(M.pos)), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(M.nor)), 3, true));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bytes(M.uv)), 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(M.idx)), 1));
+  const loader = new THREE.TextureLoader();
+  const tex = (url, color) => {
+    const t = loader.load(url);
+    t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    if (color) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const orm = tex(M.orm);
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map: tex(M.color, true), normalMap: tex(M.normal), normalScale: new THREE.Vector2(1, -1),
+    roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 0.5, metalness: 1,
+    envMap: env, envMapIntensity: 0.4, side: THREE.DoubleSide,
+  }));
+}
+
+// un tratto di corda tra due punti
+function segment(a, b, r, material) {
+  const d = b.clone().sub(a), len = d.length();
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), material);
+  mesh.position.copy(a).addScaledVector(d, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), d.normalize());
+  scene.add(mesh);
+  return mesh;
+}
+
+function buildBass() {
+  scene.add(modelMesh());
+  for (let s = 0; s < 4; s++) {
+    const r = 0.028 + 0.011 * (3 - s), steel = std(0xc3c6cd, 0.3, 0.85, { envMap: env, envMapIntensity: 0.6 });
+    const nut = new THREE.Vector3(0, stringY(0), stringZ(s,0));
+    const bridge = new THREE.Vector3(L, stringY(L), stringZ(s,L));
+    segment(new THREE.Vector3(...M.heads[s]), nut, r, steel);                       // verso la meccanica
+    segment(bridge, new THREE.Vector3(L + 3.5, stringY(L) - 0.04, bridge.z), r, steel);   // nella cordiera
+    const mesh = segment(nut, bridge, r, steel);                                    // il tratto che vibra
+    const glow = segment(nut, bridge, r * 4, new THREE.MeshBasicMaterial({ color: 0xffbe5c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    strings.push({ mesh, glow, z: mesh.position.z, amp: 0 });
+  }
+  for (let f = 1; f <= 20; f++) {
+    const x = (fretX(f) + fretX(f-1))/2;
+    const t = sprite(textTexture(String(f), '#ffffff'), 0.75, 6);
+    t.position.set(x, 0.1, -halfW(x) - 0.8); scene.add(t);
+    fretLabels.push(t);
+  }
+}
+
+// ---------- note sul manico, dita ----------
+const marks = new THREE.Group(); scene.add(marks);
+let dots = new Map();                                   // "corda:tasto" -> { mesh, label, ... }
+const discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI/2);
+const ringGeo = new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI/2);
+const basic = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+const radius = f => Math.min(0.31, (f ? fretX(f) - fretX(f-1) : 2) * 0.42);
+
+function buildMarks() {
+  marks.children.forEach(o => o.material.dispose());
+  marks.clear(); dots = new Map();
+  const here = new Map(positions[cur].seq.map(n => [n.s+':'+n.f, n]));
+  for (let s = 0; s < nStr(); s++) for (let f = 0; f <= S.frets; f++) {
+    const midi = S.open[s] + f, tone = S.tones.get(midi % 12);
+    if (!tone) continue;
+    const n = here.get(s+':'+f);
+    if (!n && C.mode === 'pos') continue;
+    const root = midi % 12 === S.rootPc, r = radius(f) * (n ? 1 : 0.7);
+    const mesh = new THREE.Mesh(discGeo, basic(root ? 0xff6a55 : 0xf1dfb8, n ? 0.95 : 0.35));
+    mesh.position.set(noteX(f), stringY(noteX(f)) - 0.02, stringZ(s, noteX(f))); mesh.scale.setScalar(r); mesh.renderOrder = 1;
+    const rim = new THREE.Mesh(discGeo, basic(0x140b04, n ? 0.85 : 0.3));
+    rim.position.copy(mesh.position).setY(mesh.position.y - 0.01); rim.scale.setScalar(r * 1.18); marks.add(rim);
+    const txt = C.text === 'degree' ? tone.degree : (C.text === 'finger' && n) ? String(n.finger) : tone.name;
+    const label = sprite(textTexture(txt, '#1b1206'), Math.min(0.64, r * 2.2), 5);
+    label.position.set(noteX(f), stringY(noteX(f)) + 0.1, mesh.position.z);
+    label.material.opacity = n ? 1 : 0.55;
+    marks.add(mesh, label);
+    dots.set(s+':'+f, { mesh, label, root, near: !!n, r });
+  }
+}
+
+// sfera-dito, alone, onde e anello sulla prossima nota
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 24), std(0xffffff, 0.25, 0, { emissive: 0x77726a }));
+const ballText = sprite(textTexture('1', '#3a2a0c'), 0.52, 9);
+const glowSpot = sprite(halo, 2.2, 4, { blending: THREE.AdditiveBlending });
+const goldDisc = new THREE.Mesh(discGeo, basic(0xffc456, 0.95)); goldDisc.renderOrder = 2;
+const ripples = [0,1].map(() => new THREE.Mesh(ringGeo, basic(0xffd27a, 0)));
+const nextRing = new THREE.Mesh(ringGeo, basic(0xffffff, 0.75)); nextRing.renderOrder = 3;
+const lamp = new THREE.PointLight(0xffb94a, 6, 7, 1.6);
+scene.add(goldDisc, ...ripples, nextRing, glowSpot, lamp, ball, ballText);
+
+const anim = { from: new THREE.Vector3(), to: new THREE.Vector3(), t: 0, dur: 1, hit: -1e9, note: null };
+const spotFor = n => new THREE.Vector3(noteX(n.f), stringY(noteX(n.f)), stringZ(n.s, noteX(n.f)));
+function show(n, struck) {
+  const p = spotFor(n), now = performance.now();
+  anim.from.copy(anim.note ? anim.to : p); anim.to.copy(p); anim.t = now; anim.note = n;
+  anim.dur = Math.min(200, 30000 / C.bpm);
+  const txt = C.text === 'finger' ? String(n.finger) : C.text === 'degree' ? S.tones.get(n.midi % 12).degree : noteName(n.midi % 12);
+  ballText.material.map = textTexture(txt, '#3a2a0c');
+  if (struck) { anim.hit = now; strings[n.s].amp = 1; }
+}
+
+// ---------- tablatura ----------
+const tab = $('tab'), tg = tab.getContext('2d');
+let scroll = 0, tabW = 0, tabH = 0;
+const COL = 46;
+function sizeTab() {
+  const d = Math.min(devicePixelRatio, 2);
+  tabW = tab.clientWidth; tabH = tab.clientHeight;
+  tab.width = tabW * d; tab.height = tabH * d; tg.setTransform(d,0,0,d,0,0);
+}
+function drawTab() {
+  if (!seq.length) return;
+  const n = nStr(), top = 22, bottom = tabH - 34, gap = (bottom - top) / (n - 1), px = Math.round(tabW * 0.34);
+  tg.clearRect(0,0,tabW,tabH);
+  tg.textAlign = 'center'; tg.textBaseline = 'middle';
+  for (let r = 0; r < n; r++) {
+    const y = top + r * gap;
+    tg.fillStyle = 'rgba(255,255,255,.09)'; tg.fillRect(46, y, tabW - 66, 1);
+    tg.fillStyle = 'rgba(255,255,255,.42)'; tg.font = '500 13px Jost, system-ui';
+    tg.fillText(noteName(S.open[n-1-r] % 12), 26, y);
+  }
+  tg.fillStyle = 'rgba(232,169,74,.18)'; tg.fillRect(px, 4, 1, tabH - 8);
+  tg.fillStyle = '#e8a94a'; tg.fillRect(px-1, 0, 2, 9); tg.fillRect(px-1, tabH-9, 2, 9);
+  const first = Math.max(0, Math.floor(scroll - (px - 50)/COL)), last = Math.min(seq.length - 1, Math.ceil(scroll + (tabW - px)/COL));
+  for (let i = first; i <= last; i++) {
+    const e = seq[i], x = px + (i - scroll) * COL, y = top + (n-1-e.s) * gap;
+    if (x < 46 || x > tabW - 14) continue;
+    const past = i < idx;
+    tg.globalAlpha = Math.min(1, (x - 46)/28, (tabW - 14 - x)/36) * (past ? 0.35 : 1);
+    tg.fillStyle = '#0b0f1b'; tg.fillRect(x - 11, y - 9, 22, 18);
+    tg.fillStyle = i === idx ? '#e8a94a' : '#fff';
+    tg.font = `600 ${i === idx ? 23 : 20}px Jost, system-ui`;
+    tg.fillText(e.f, x, y + 1);
+    tg.font = '500 11px Jost, system-ui';
+    tg.fillStyle = i === idx ? '#e8a94a' : 'rgba(255,255,255,.45)';
+    tg.fillText(noteName(e.midi % 12), x, tabH - 16);
+  }
+  tg.globalAlpha = 1;
+}
+
+// ---------- audio: basso elettrico campionato ----------
+let ac, out, voice = null; const samples = new Map();
+function audio() {
+  if (!ac) {
+    try { navigator.audioSession.type = 'playback'; } catch {}   // iPhone: suona anche in modalità silenziosa
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    out = ac.createGain(); out.gain.value = 1.5;
+    const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
+    // gli altoparlanti dei telefoni non riproducono i 40-100 Hz: un po' di armoniche e di medi li rendono udibili
+    const mid = ac.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 800; mid.Q.value = 0.8; mid.gain.value = 5;
+    out.connect(mid).connect(comp);
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
+    const drive = ac.createWaveShaper(); drive.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i/511.5 - 1) * 4));
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600;
+    const wet = ac.createGain(); wet.gain.value = 0.16;
+    out.connect(drive).connect(hp).connect(lp).connect(wet).connect(comp);
+    for (const [midi, b64] of Object.entries(window.BASS_SAMPLES || {})) {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      samples.set(+midi, new Promise((ok, ko) => ac.decodeAudioData(bytes.buffer, ok, ko)));
+    }
+  }
+  if (ac.state !== 'running') ac.resume();
+  return ac;
+}
+async function pluck(midi, hold) {
+  if (!C.sound) return;
+  const a = audio();
+  if (!samples.size) return;
+  const base = [...samples.keys()].reduce((b, m) => Math.abs(m - midi) < Math.abs(b - midi) ? m : b);
+  const buffer = await samples.get(base);
+  const t = a.currentTime;
+  if (voice) { voice.gain.gain.setTargetAtTime(0, t, 0.015); voice.src.stop(t + 0.12); }   // monofonico, come una corda stoppata
+  const src = a.createBufferSource(), gain = a.createGain();
+  src.buffer = buffer; src.playbackRate.value = Math.pow(2, (midi - base)/12);
+  gain.gain.setValueAtTime(1, t);
+  if (hold) gain.gain.setTargetAtTime(0, t + hold, 0.08);
+  src.connect(gain).connect(out); src.start(t);
+  voice = { src, gain };
+}
+
+// ---------- riproduzione e interfaccia ----------
+let playing = false, timer = 0, pan = 0, zoom = 1, wake = null, overview = false;
+function setOverview(v) {
+  overview = v; zoom = 1; pan = 0;
+  document.body.classList.toggle('overview', v);
+  $('full').classList.toggle('on', v); $('full').setAttribute('aria-pressed', v);
+  resize();
+}
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>';
+
+function goto(i, { sound = false, hold = 0 } = {}) {
+  idx = Math.max(0, Math.min(seq.length - 1, i));
+  const n = seq[idx];
+  if (n.p !== cur) { cur = n.p; buildMarks(); label(); }
+  show(n, sound);
+  if (sound) pluck(n.midi, hold);
+}
+function step() {
+  if (!playing) return;
+  let i = idx + 1;
+  if (i >= seq.length) {
+    if (!C.loop) return stop();
+    // in una posizione la prima nota chiude il giro: non la ripeto
+    i = C.mode === 'pos' && seq.length > 1 ? 1 : 0;
+  }
+  goto(i, { sound: true, hold: 60 / C.bpm * 0.95 });
+  timer = setTimeout(step, 60000 / C.bpm);
+}
+async function start() {
+  if (overview) setOverview(false);
+  if (C.sound) audio();
+  playing = true; pan = 0;
+  $('play').innerHTML = ICON_PAUSE; $('play').setAttribute('aria-label', 'Pausa');
+  if (idx >= seq.length - 1) idx = 0;
+  goto(idx, { sound: true, hold: 60 / C.bpm * 0.95 });
+  clearTimeout(timer); timer = setTimeout(step, 60000 / C.bpm);
+  try { wake = await navigator.wakeLock.request('screen'); } catch {}
+}
+function stop() {
+  clearTimeout(timer); playing = false;
+  $('play').innerHTML = ICON_PLAY; $('play').setAttribute('aria-label', 'Suona');
+  wake?.release().catch(() => {}); wake = null;
+}
+function label() {
+  const p = positions[cur];
+  $('where').firstElementChild.textContent = `Posizione ${cur+1} di ${positions.length}`;
+  $('where').lastElementChild.textContent = `tasti ${p.lo}–${p.hi}`;
+}
+function restart() {                     // dopo un cambio di posizione o di modo
+  stop(); pan = 0;
+  buildSequence();
+  idx = C.mode === 'all' ? seq.findIndex(e => e.p === cur) : 0;
+  scroll = idx;
+  buildMarks(); label(); anim.note = null; anim.hit = -1e9; show(seq[idx], false);
+  for (const b of $('mode').children) b.classList.toggle('on', b.dataset.v === C.mode);
+}
+function rebuild() {
+  stop(); readState();
+  positions = buildPositions();
+  cur = Math.max(0, positions.findIndex(p => p.seq[0].midi % 12 === S.rootPc));
+  $('title').textContent = `${S.scale.name} di ${S.rootName}`;
+  $('notes').textContent = [...S.tones.values()].map(t => t.name).join(' · ') + '  ▾';
+  restart();
+}
+
+// pannello impostazioni
+const OPTIONS = {
+  text: [['finger','Numero del dito'],['note','Nome nota'],['degree','Grado']],
+  fingering: [['auto','Automatica'],['four','Un dito per tasto'],['simandl','1-2-4']],
+  sound: [[true,'Acceso'],[false,'Muto']],
+  loop: [[true,'Ripeti'],[false,'Fermati']],
+};
+function chips(host, list, key, after) {
+  for (const [value, text] of list) {
+    const b = document.createElement('button');
+    b.textContent = text; b.dataset.key = key; b.dataset.value = value;
+    b.onclick = () => { C[key] = value; save(); markChips(); after(); };
+    host.append(b);
+  }
+}
+const markChips = () => document.querySelectorAll('[data-key]').forEach(b => {
+  const on = String(C[b.dataset.key]) === b.dataset.value;
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+});
+chips($('cRoot'), ROOTS.map((r, i) => [i, r[0]]), 'root', rebuild);
+let k = 0;
+for (const [group, list] of GROUPS) {
+  const h = document.createElement('h3'); h.textContent = group;
+  const d = document.createElement('div'); d.className = 'chips';
+  chips(d, list.map(([name]) => [k++, name]), 'scale', rebuild);
+  $('cScale').append(h, d);
+}
+for (const host of document.querySelectorAll('[data-k]')) {
+  const key = host.dataset.k;
+  chips(host, OPTIONS[key], key, {
+    text: () => { buildMarks(); show(seq[idx], false); },
+    fingering: () => { positions = buildPositions(); restart(); },
+    sound: () => {}, loop: () => {},
+  }[key]);
+}
+const bpmShow = () => $('bpmv').textContent = C.bpm + ' note al minuto';
+$('bpm').value = C.bpm; bpmShow();
+$('bpm').oninput = () => { C.bpm = +$('bpm').value; bpmShow(); save(); };
+
+const sheet = open => document.body.classList.toggle('open', open);
+$('pick').onclick = $('gear').onclick = () => { stop(); sheet(true); };
+$('done').onclick = $('shade').onclick = () => sheet(false);
+$('full').onclick = () => { stop(); setOverview(!overview); };
+$('play').onclick = () => playing ? stop() : start();
+for (const b of $('mode').children) b.onclick = () => { C.mode = b.dataset.v; save(); restart(); };
+const move = d => { cur = (cur + d + positions.length) % positions.length; const was = playing; restart(); if (was) start(); };
+$('prev').onclick = () => move(-1);
+$('next').onclick = () => move(1);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') sheet(false);
+  if (e.key === ' ' && e.target === document.body) { e.preventDefault(); $('play').click(); }
+  if (e.key === 'ArrowRight') { stop(); goto(idx + 1, { sound: true }); }
+  if (e.key === 'ArrowLeft') { stop(); goto(idx - 1, { sound: true }); }
+});
+
+// tablatura: trascina per scorrere, tocca per sentire
+let drag = null;
+tab.addEventListener('pointerdown', e => { tab.setPointerCapture(e.pointerId); drag = { x: e.clientX, i: idx, moved: false }; if (C.sound) audio(); });
+tab.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  if (Math.abs(dx) > 8) { drag.moved = true; stop(); }
+  if (!drag.moved) return;
+  const i = Math.max(0, Math.min(seq.length-1, drag.i - Math.round(dx / COL)));
+  if (i !== idx) { pan = 0; goto(i, { sound: true }); }
+});
+tab.addEventListener('pointerup', e => {
+  if (drag && !drag.moved) {
+    const x = e.clientX - tab.getBoundingClientRect().left;
+    stop(); pan = 0; goto(Math.round(scroll + (x - tabW * 0.34) / COL), { sound: true });
+  }
+  drag = null;
+});
+tab.addEventListener('pointercancel', () => drag = null);
+
+// manico: un dito trascina, due dita ingrandiscono, un tocco suona la nota
+const pointers = new Map(); let gesture = null;
+const theta = () => THREE.MathUtils.degToRad(innerWidth / innerHeight < 0.9 ? 57 : 9);
+gl.addEventListener('pointerdown', e => {
+  gl.setPointerCapture(e.pointerId); pointers.set(e.pointerId, e);
+  gesture = { x: e.clientX, y: e.clientY, moved: pointers.size > 1, gap: 0 };
+  if (C.sound) audio();
+});
+gl.addEventListener('pointermove', e => {
+  const old = pointers.get(e.pointerId);
+  if (!old || !gesture) return;
+  pointers.set(e.pointerId, e);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()], gap = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (gesture.gap) zoom = Math.max(0.55, Math.min(2.6, zoom * gesture.gap / gap));
+    gesture.gap = gap; gesture.moved = true;
+    return;
+  }
+  if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 8) gesture.moved = true;
+  if (!gesture.moved) return;
+  const t = theta(), along = (e.clientX - old.clientX) * Math.cos(t) + (e.clientY - old.clientY) * Math.sin(t);
+  const perPixel = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov/2)) / innerHeight;
+  pan = Math.max(-8 - baseX, Math.min(fretX(S.frets) - baseX, pan - along * perPixel));
+});
+const ray = new THREE.Raycaster();
+function release(e) {
+  if (e.type === 'pointerup' && gesture && !gesture.moved) {
+    ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2 - 1, -(e.clientY/innerHeight)*2 + 1), camera);
+    const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0), -0.15), new THREE.Vector3());
+    if (hit) {
+      let best = null, bd = 0.6;
+      for (const [key] of dots) {
+        const [s, f] = key.split(':').map(Number), d = hit.distanceTo(spotFor({ s, f }));
+        if (d < bd) { bd = d; best = { s, f }; }
+      }
+      if (best) {
+        stop();
+        const i = seq.findIndex(x => x.s === best.s && x.f === best.f);
+        if (i >= 0) goto(i, { sound: true });
+        else { show({ ...best, midi: S.open[best.s] + best.f, finger: '' }, true); pluck(S.open[best.s] + best.f); }
+      }
+    }
+  }
+  pointers.delete(e.pointerId);
+  if (!pointers.size) gesture = null;
+}
+gl.addEventListener('pointerup', release);
+gl.addEventListener('pointercancel', release);
+gl.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(0.55, Math.min(2.6, zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+// ---------- camera ----------
+let dist = 40, baseX = 5, camX = 5, centerY = 0;
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // il manico va centrato nello spazio libero tra tablatura e comandi
+  const land = w > h && h < 560;
+  const top = overview ? $('pick').getBoundingClientRect().bottom : tab.getBoundingClientRect().bottom, bottom = land ? h : $('dock').getBoundingClientRect().top;
+  centerY = (top + bottom) / 2;
+  camera.setViewOffset(w, h, 0, h/2 - centerY, w, h);
+  sizeTab();
+}
+addEventListener('resize', resize);
+
+const up = new THREE.Vector3(), target = new THREE.Vector3();
+function placeCamera(dt) {
+  const n = anim.note, p = positions[cur];
+  const centre = (noteX(p.lo) + noteX(p.hi)) / 2;
+  baseX = Math.max(4.6, centre * 0.6 + (n ? noteX(n.f) : centre) * 0.4);   // al capotasto lascio spazio ai tasti
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  const portrait = camera.aspect < 0.9;
+  const wanted = (overview ? Math.max((portrait ? 19 : 29) / (t * camera.aspect), (portrait ? 39 : 14) / t)
+                           : Math.max(3.8 / (t * camera.aspect), 5.6 / t)) * zoom;
+  const k = 1 - Math.pow(0.004, dt);
+  dist += (wanted - dist) * k;
+  camX += (baseX + pan - camX) * (gesture?.moved ? 1 : k);
+  target.set(camX, 0, portrait ? -0.35 : -0.2);
+  if (overview) target.set(18.5 + pan, 0, -0.3);
+  const offset = (overview ? new THREE.Vector3(0.12, 1, 0.14) : new THREE.Vector3(0.42, 1, 0.24)).normalize();
+  camera.position.copy(target).addScaledVector(offset, dist);
+  // ruota la camera perché il manico scenda in diagonale, con il capotasto in alto
+  const fwd = offset.clone().negate();
+  const a = new THREE.Vector3(1,0,0).addScaledVector(fwd, -fwd.x).normalize();
+  const b = fwd.clone().cross(a);
+  const th = theta();
+  up.copy(a).multiplyScalar(-Math.sin(th)).addScaledVector(b, -Math.cos(th));
+  camera.up.copy(up);
+  camera.lookAt(target);
+}
+
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  if (!positions.length) return;
+  placeCamera(dt);
+  scroll += (idx - scroll) * (1 - Math.pow(0.00002, dt));
+  drawTab();
+
+  const n = anim.note;
+  if (n) {
+    const k = Math.max(0, Math.min(1, (now - anim.t) / anim.dur)), e = k * k * (3 - 2*k);
+    ball.position.lerpVectors(anim.from, anim.to, e);
+    const sinceHit = (now - anim.hit) / 1000;
+    ball.position.y = anim.to.y + 0.45 + Math.sin(Math.PI * e) * 1.1 - (sinceHit >= 0 && sinceHit < 0.18 ? Math.sin(Math.PI * sinceHit/0.18) * 0.2 : 0);
+    ballText.position.copy(ball.position);
+    const under = n.s + ':' + n.f;
+    dots.forEach((d, key) => d.label.visible = key !== under);   // la sfera porta già il numero
+    const r = radius(n.f) * 1.3;
+    goldDisc.position.copy(anim.to); goldDisc.scale.setScalar(r);
+    glowSpot.position.copy(anim.to).setY(anim.to.y + 0.05);
+    glowSpot.material.opacity = 0.45 + 0.55 * Math.max(0, 1 - sinceHit);
+    lamp.position.copy(anim.to).setY(1.3);
+    ripples.forEach((m, i) => {
+      const q = sinceHit * 1.6 - i * 0.28;
+      m.material.opacity = q > 0 && q < 1 ? (1 - q) * 0.9 : 0;
+      m.position.copy(anim.to).setY(anim.to.y + 0.01); m.scale.setScalar(r * (1 + Math.max(0, q) * 1.6));
+    });
+    const nx = playing ? seq[(idx + 1) % seq.length] : null;
+    nextRing.visible = !!nx && !(nx.s === n.s && nx.f === n.f);
+    if (nextRing.visible) { nextRing.position.copy(spotFor(nx)); nextRing.position.y += 0.02; nextRing.scale.setScalar(radius(nx.f) * 1.25); }
+  }
+  strings.forEach((s, i) => {
+    const wobble = Math.sin(now * 0.09 + i) * 0.05 * s.amp;
+    s.mesh.position.z = s.glow.position.z = s.z + wobble;
+    s.glow.material.opacity = 0.34 * s.amp;
+    s.amp *= Math.pow(0.12, dt);
+  });
+  const p = positions[cur], active = n ? n.f : -1;
+  fretLabels.forEach((t, i) => {
+    const f = i + 1, hot = f === active, inHand = f >= p.lo && f <= p.hi;
+    t.material.color.set(hot ? 0xf2c14e : 0xffffff);
+    t.material.opacity = hot ? 1 : inHand ? 0.75 : 0.35;
+    t.scale.setScalar(hot ? 1.35 : 1);
+  });
+  if (overview) fretLabels.forEach(t => t.material.opacity = 0);
+  renderer.render(scene, camera);
+});
+
+markChips();
+resize();
+readState();
+buildBass();
+rebuild();
+stop();
+// ridisegna i testi quando arriva il font
+document.fonts?.load('700 40px Jost').then(() => { texCache.clear(); fretLabels.forEach((t, i) => t.material.map = textTexture(String(i+1), '#ffffff')); buildMarks(); show(seq[idx], false); });
+window.app = { C, S, goto, get positions() { return positions; }, get seq() { return seq; } };
+</script>
+</body>
+</html>
